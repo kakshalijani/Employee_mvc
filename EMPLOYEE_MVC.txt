@@ -1,0 +1,625 @@
+# Employee Attendance Management System (PHP MVC + Tailwind CSS)
+
+## Project Structure
+
+```text
+Employee_m_System/
+│
+├── public/
+│   ├── index.php
+│   └── assets/
+│       ├── css/
+│       ├── js/
+│       └── images/
+│
+├── app/
+│   ├── controller/
+│   │   ├── EmployeeController.php
+│   │   ├── DashboardController.php
+│   │   ├── EmployeeDashController.php
+│   │   └── AttendanceController.php
+│   │
+│   ├── model/
+│   │   ├── Database.php
+│   │   ├── Employee.php
+│   │   └── Attendance.php
+│   │
+│   ├── view/
+│   │   ├── auth/
+│   │   │   ├── login.php
+│   │   │   └── register.php
+│   │   │
+│   │   ├── admin/
+│   │   │   └── dashboard.php
+│   │   │
+│   │   ├── employee/
+│   │   │   └── dashboard.php
+│   │   │
+│   │   └── layouts/
+│   │       ├── header.php
+│   │       ├── navbar.php
+│   │       └── footer.php
+│   │
+│   └── helper/
+│       └── session.php
+│
+└── database.sql
+```
+
+---
+
+# public/index.php
+
+```php
+<?php
+
+session_start();
+
+require_once __DIR__ . '/../app/controller/EmployeeController.php';
+require_once __DIR__ . '/../app/controller/DashboardController.php';
+require_once __DIR__ . '/../app/controller/EmployeeDashController.php';
+
+$auth = new EmployeeController();
+$dashboard = new DashboardController();
+$employee = new EmployeeDashController();
+
+$page = $_GET['page'] ?? 'login';
+
+switch ($page) {
+
+    case 'register':
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $auth->register();
+        } else {
+            $auth->registerView();
+        }
+
+        break;
+
+    case 'login':
+
+        if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+            $auth->login();
+        } else {
+            $auth->loginView();
+        }
+
+        break;
+
+    case 'dashboard':
+
+        $dashboard->dashboardView();
+
+        break;
+
+    case 'empdashboard':
+
+        $employee->dashboardView();
+
+        break;
+
+    case 'logout':
+
+        session_destroy();
+        header('Location: index.php?page=login');
+
+        break;
+
+    default:
+        echo '404 Page Not Found';
+}
+```
+
+---
+
+# app/model/Database.php
+
+```php
+<?php
+
+class Database
+{
+    private $host = 'localhost';
+    private $username = 'magecomp';
+    private $password = '';
+    private $database = 'Employee_m_System';
+
+    public $conn;
+
+    public function connect()
+    {
+        $this->conn = mysqli_connect(
+            $this->host,
+            $this->username,
+            $this->password,
+            $this->database
+        );
+
+        if (!$this->conn) {
+            die('Database Connection Failed');
+        }
+
+        return $this->conn;
+    }
+}
+```
+
+---
+
+# app/model/Employee.php
+
+```php
+<?php
+
+require_once 'Database.php';
+
+class Employee
+{
+    private $conn;
+
+    public function __construct()
+    {
+        $database = new Database();
+        $this->conn = $database->connect();
+    }
+
+    public function register($name, $email, $password)
+    {
+        $password = md5($password);
+
+        $query = "INSERT INTO employees(name,email,password)
+        VALUES('$name','$email','$password')";
+
+        return mysqli_query($this->conn, $query);
+    }
+
+    public function login($email, $password)
+    {
+        $password = md5($password);
+
+        $query = "SELECT * FROM employees
+        WHERE email='$email' AND password='$password'";
+
+        $result = mysqli_query($this->conn, $query);
+
+        return mysqli_fetch_assoc($result);
+    }
+
+    public function getEmployees()
+    {
+        $query = "SELECT * FROM employees";
+
+        $result = mysqli_query($this->conn, $query);
+
+        return $result;
+    }
+}
+```
+
+---
+
+# app/controller/EmployeeController.php
+
+```php
+<?php
+
+require_once __DIR__ . '/../model/Employee.php';
+
+class EmployeeController
+{
+    public function registerView()
+    {
+        require_once __DIR__ . '/../view/auth/register.php';
+    }
+
+    public function loginView()
+    {
+        require_once __DIR__ . '/../view/auth/login.php';
+    }
+
+    public function register()
+    {
+        $name = $_POST['name'];
+        $email = $_POST['email'];
+        $password = $_POST['password'];
+
+        $employee = new Employee();
+
+        $employee->register($name, $email, $password);
+
+        header('Location: index.php?page=login');
+    }
+
+    public function login()
+    {
+        $email = $_POST['email'];
+        $password = $_POST['password'];
+
+        $employee = new Employee();
+
+        $user = $employee->login($email, $password);
+
+        if ($user) {
+
+            $_SESSION['employee'] = $user;
+
+            header('Location: index.php?page=empdashboard');
+
+        } else {
+
+            echo 'Invalid Credentials';
+        }
+    }
+}
+```
+
+---
+
+# app/controller/DashboardController.php
+
+```php
+<?php
+
+require_once __DIR__ . '/../model/Employee.php';
+
+class DashboardController
+{
+    public function dashboardView()
+    {
+        $employee = new Employee();
+
+        $employees = $employee->getEmployees();
+
+        require_once __DIR__ . '/../view/admin/dashboard.php';
+    }
+}
+```
+
+---
+
+# app/controller/EmployeeDashController.php
+
+```php
+<?php
+
+class EmployeeDashController
+{
+    public function dashboardView()
+    {
+        require_once __DIR__ . '/../view/employee/dashboard.php';
+    }
+}
+```
+
+---
+
+# app/view/layouts/header.php
+
+```php
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Employee Management System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100">
+```
+
+---
+
+# app/view/layouts/navbar.php
+
+```php
+<nav class="bg-indigo-600 text-white px-6 py-4 flex justify-between items-center shadow-lg">
+
+    <h1 class="text-2xl font-bold">
+        Employee System
+    </h1>
+
+    <div class="space-x-4">
+
+        <a href="index.php?page=dashboard" class="hover:text-yellow-300">
+            Admin
+        </a>
+
+        <a href="index.php?page=empdashboard" class="hover:text-yellow-300">
+            Employee
+        </a>
+
+        <a href="index.php?page=logout" class="bg-red-500 px-4 py-2 rounded-lg hover:bg-red-600">
+            Logout
+        </a>
+
+    </div>
+
+</nav>
+```
+
+---
+
+# app/view/layouts/footer.php
+
+```php
+</body>
+</html>
+```
+
+---
+
+# app/view/auth/login.php
+
+```php
+<?php require_once __DIR__ . '/../layouts/header.php'; ?>
+
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-r from-indigo-500 to-purple-600">
+
+    <div class="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md">
+
+        <h2 class="text-4xl font-bold text-center text-gray-800 mb-8">
+            Employee Login
+        </h2>
+
+        <form method="POST" action="index.php?page=login" class="space-y-5">
+
+            <input
+                type="email"
+                name="email"
+                placeholder="Enter Email"
+                class="w-full border border-gray-300 p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                required
+            >
+
+            <input
+                type="password"
+                name="password"
+                placeholder="Enter Password"
+                class="w-full border border-gray-300 p-4 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                required
+            >
+
+            <button
+                type="submit"
+                class="w-full bg-indigo-600 text-white py-4 rounded-xl text-lg font-semibold hover:bg-indigo-700 transition duration-300"
+            >
+                Login
+            </button>
+
+        </form>
+
+        <p class="text-center mt-6 text-gray-600">
+            Don't have an account?
+            <a href="index.php?page=register" class="text-indigo-600 font-semibold">
+                Register
+            </a>
+        </p>
+
+    </div>
+
+</div>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
+```
+
+---
+
+# app/view/auth/register.php
+
+```php
+<?php require_once __DIR__ . '/../layouts/header.php'; ?>
+
+<div class="min-h-screen flex items-center justify-center bg-gradient-to-r from-pink-500 to-orange-500">
+
+    <div class="bg-white p-10 rounded-3xl shadow-2xl w-full max-w-md">
+
+        <h2 class="text-4xl font-bold text-center text-gray-800 mb-8">
+            Register
+        </h2>
+
+        <form method="POST" action="index.php?page=register" class="space-y-5">
+
+            <input
+                type="text"
+                name="name"
+                placeholder="Enter Name"
+                class="w-full border border-gray-300 p-4 rounded-xl"
+                required
+            >
+
+            <input
+                type="email"
+                name="email"
+                placeholder="Enter Email"
+                class="w-full border border-gray-300 p-4 rounded-xl"
+                required
+            >
+
+            <input
+                type="password"
+                name="password"
+                placeholder="Enter Password"
+                class="w-full border border-gray-300 p-4 rounded-xl"
+                required
+            >
+
+            <button
+                type="submit"
+                class="w-full bg-pink-600 text-white py-4 rounded-xl font-semibold hover:bg-pink-700"
+            >
+                Register
+            </button>
+
+        </form>
+
+    </div>
+
+</div>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
+```
+
+---
+
+# app/view/admin/dashboard.php
+
+```php
+<?php require_once __DIR__ . '/../layouts/header.php'; ?>
+<?php require_once __DIR__ . '/../layouts/navbar.php'; ?>
+
+<div class="p-8">
+
+    <h1 class="text-4xl font-bold text-gray-800 mb-8">
+        Admin Dashboard
+    </h1>
+
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-gray-500">Total Employees</h2>
+            <p class="text-4xl font-bold text-indigo-600 mt-3">
+                <?php echo mysqli_num_rows($employees); ?>
+            </p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-gray-500">Present Today</h2>
+            <p class="text-4xl font-bold text-green-500 mt-3">15</p>
+        </div>
+
+        <div class="bg-white p-6 rounded-2xl shadow-lg">
+            <h2 class="text-gray-500">Absent Today</h2>
+            <p class="text-4xl font-bold text-red-500 mt-3">3</p>
+        </div>
+
+    </div>
+
+    <div class="bg-white rounded-2xl shadow-lg overflow-hidden">
+
+        <div class="p-6 border-b">
+            <h2 class="text-2xl font-bold text-gray-700">
+                Employee List
+            </h2>
+        </div>
+
+        <table class="w-full text-left">
+
+            <thead class="bg-indigo-600 text-white">
+                <tr>
+                    <th class="p-4">ID</th>
+                    <th class="p-4">Name</th>
+                    <th class="p-4">Email</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            <?php while($row = mysqli_fetch_assoc($employees)) { ?>
+
+                <tr class="border-b hover:bg-gray-100">
+                    <td class="p-4"><?php echo $row['id']; ?></td>
+                    <td class="p-4"><?php echo $row['name']; ?></td>
+                    <td class="p-4"><?php echo $row['email']; ?></td>
+                </tr>
+
+            <?php } ?>
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+</div>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
+```
+
+---
+
+# app/view/employee/dashboard.php
+
+```php
+<?php require_once __DIR__ . '/../layouts/header.php'; ?>
+<?php require_once __DIR__ . '/../layouts/navbar.php'; ?>
+
+<div class="p-8">
+
+    <div class="bg-white rounded-3xl shadow-xl p-10 max-w-3xl mx-auto">
+
+        <h1 class="text-4xl font-bold text-gray-800 mb-4">
+            Welcome Employee
+        </h1>
+
+        <p class="text-gray-500 mb-8">
+            Manage your attendance easily.
+        </p>
+
+        <div class="flex gap-4">
+
+            <button class="bg-green-500 hover:bg-green-600 text-white px-8 py-4 rounded-xl text-lg font-semibold shadow-lg">
+                Punch In
+            </button>
+
+            <button class="bg-red-500 hover:bg-red-600 text-white px-8 py-4 rounded-xl text-lg font-semibold shadow-lg">
+                Punch Out
+            </button>
+
+        </div>
+
+    </div>
+
+</div>
+
+<?php require_once __DIR__ . '/../layouts/footer.php'; ?>
+```
+
+---
+
+# database.sql
+
+```sql
+CREATE DATABASE Employee_m_System;
+
+USE Employee_m_System;
+
+CREATE TABLE employees (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    name VARCHAR(100),
+    email VARCHAR(100),
+    password VARCHAR(255)
+);
+
+CREATE TABLE attendance (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    employee_id INT,
+    punch_in TIME,
+    punch_out TIME,
+    attendance_date DATE
+);
+```
+
+---
+
+# NEXT FEATURES YOU SHOULD ADD
+
+## Attendance System
+
+* Punch In Time Save
+* Punch Out Time Save
+* Present / Absent Logic
+
+## Admin Features
+
+* Search Employee
+* Delete Employee
+* Edit Employee
+* Attendance Reports
+
+## UI Improvements
+
+* Sidebar
+* Charts
+* Profile Section
+* Dark Mode
+* Mobile Responsive Sidebar
+* Toast Notifications
